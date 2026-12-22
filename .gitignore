@@ -1,0 +1,15 @@
+# virtualenv
+.venv/
+
+# never commit real referral images — samples/ holds local test forms + gold
+samples/
+*.jpg
+*.jpeg
+*.png
+*.pdf
+
+# generated artifacts
+__pycache__/
+*.pyc
+out/
+scratch/

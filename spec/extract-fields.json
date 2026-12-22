@@ -1,0 +1,348 @@
+{
+  "schema_version": "0.1",
+  "form_family": "accredo-prescription-and-supply-request",
+  "description": "Fields to extract from the one-page Accredo Prescription and Supply Request Form (therapy-specific variant, e.g. Rheumatoid Arthritis), derived from the specimen already tested in the PoC. Keys are canonical; the printed label wording varies across forms and therapy variants, so each field carries a semantic description instead of a literal label. Five values are derived deterministically in code (patient_address parts, drug_strength) so the model is not asked to split fields it reads better whole.",
+  "output_convention": "Return one JSON object with exactly the keys below. Use null for any field that is not present, blank or illegible. Do not guess.",
+  "groups": [
+    "patient_header",
+    "clinical",
+    "rx",
+    "prescriber",
+    "prescriber_header",
+    "footer"
+  ],
+  "fields": [
+    {
+      "key": "form_title",
+      "label": "Form title",
+      "group": "patient_header",
+      "type": "string",
+      "required": true,
+      "description": "The full printed title at the top of the form, including the condition name and 'Prescription and Supply Request Form', e.g. 'RHEUMATOID ARTHRITIS Prescription and Supply Request Form'."
+    },
+    {
+      "key": "return_fax_number",
+      "label": "Return Fax to",
+      "group": "patient_header",
+      "type": "string",
+      "required": true,
+      "description": "The fax number printed in the dark 'Return Fax to:' box at the top right."
+    },
+    {
+      "key": "patient_name",
+      "label": "Patient Name",
+      "group": "patient_header",
+      "type": "string",
+      "required": true,
+      "description": "The patient's full name from the 'Patient Name' field."
+    },
+    {
+      "key": "patient_date_of_birth",
+      "label": "Date of Birth",
+      "group": "patient_header",
+      "type": "date",
+      "required": true,
+      "description": "The patient's date of birth from the 'Date of Birth' field, as printed."
+    },
+    {
+      "key": "patient_phone",
+      "label": "Phone #",
+      "group": "patient_header",
+      "type": "string",
+      "required": true,
+      "description": "The patient's phone number from the 'Phone #' field in the patient box."
+    },
+    {
+      "key": "patient_address",
+      "label": "Active Address",
+      "group": "patient_header",
+      "type": "string",
+      "required": true,
+      "description": "The patient's full 'Active Address' line as printed, including street, city, state and ZIP (e.g. '103 LEONARD ST KOSCIUSKO, MS 39090-3438'). Not the prescriber's address."
+    },
+    {
+      "key": "specialty_id",
+      "label": "Specialty ID#",
+      "group": "patient_header",
+      "type": "string",
+      "required": true,
+      "description": "The value printed after 'Specialty ID#' in the patient box."
+    },
+    {
+      "key": "height",
+      "label": "Height",
+      "group": "clinical",
+      "type": "string",
+      "required": false,
+      "description": "The value written on the 'Height' line of CLINICAL QUESTIONS item 1, exactly as written (do not convert units)."
+    },
+    {
+      "key": "weight_kg",
+      "label": "Weight",
+      "group": "clinical",
+      "type": "string",
+      "required": false,
+      "description": "The value written on the 'Weight' line of CLINICAL QUESTIONS item 1 (the form prints kg)."
+    },
+    {
+      "key": "clinical_measure_date",
+      "label": "Date measured",
+      "group": "clinical",
+      "type": "date",
+      "required": false,
+      "description": "The 'Date' written in CLINICAL QUESTIONS item 1, next to Height and Weight."
+    },
+    {
+      "key": "diagnosis_code",
+      "label": "Diagnosis",
+      "group": "clinical",
+      "type": "string",
+      "required": true,
+      "description": "The code written after 'Diagnosis' in CLINICAL QUESTIONS item 2 (an ICD-10 code, usually one letter, two digits, a dot and one digit, e.g. M06.9)."
+    },
+    {
+      "key": "allergies",
+      "label": "Allergies",
+      "group": "clinical",
+      "type": "string",
+      "required": true,
+      "description": "The text written after 'Allergies' in CLINICAL QUESTIONS item 3 (e.g. NKDA, or a list of allergens)."
+    },
+    {
+      "key": "drug",
+      "label": "Drug",
+      "group": "rx",
+      "type": "string",
+      "required": true,
+      "description": "The full 'Drug' line as printed, including product name, dosage form and strength."
+    },
+    {
+      "key": "label_instructions",
+      "label": "Label Instructions",
+      "group": "rx",
+      "type": "string",
+      "required": true,
+      "description": "The full text of the 'Label Instructions' line."
+    },
+    {
+      "key": "sig_changed",
+      "label": "Sig changed checkbox",
+      "group": "rx",
+      "type": "boolean",
+      "required": false,
+      "description": "true if the checkbox 'If Sig has changed please indicate by checking the box' is marked, false if it is empty."
+    },
+    {
+      "key": "dispense",
+      "label": "Dispense",
+      "group": "rx",
+      "type": "enum",
+      "enum": [
+        "1-month",
+        "3-month",
+        "other"
+      ],
+      "required": true,
+      "description": "Which Dispense checkbox is marked: '1-month' for '1 (ONE) month supply', '3-month' for '3 (THREE) months supply', 'other' for 'Other'. null if none is marked."
+    },
+    {
+      "key": "dispense_other",
+      "label": "Dispense other",
+      "group": "rx",
+      "type": "string",
+      "required": false,
+      "description": "Text written in the 'Other' blank on the Dispense line, or null."
+    },
+    {
+      "key": "refills",
+      "label": "Refills",
+      "group": "rx",
+      "type": "enum",
+      "enum": [
+        "no-refills",
+        "3-refills",
+        "1-year",
+        "other"
+      ],
+      "required": true,
+      "description": "Which Refills checkbox is marked: 'no-refills' for 'No Refills', '3-refills' for '3 Refills', '1-year' for '1 year refills (if allowed)', 'other' for 'Other'. null if none is marked."
+    },
+    {
+      "key": "refills_other",
+      "label": "Refills other",
+      "group": "rx",
+      "type": "string",
+      "required": false,
+      "description": "Text written in the 'Other ___ refills' blank, or null."
+    },
+    {
+      "key": "substitution",
+      "label": "Substitution",
+      "group": "rx",
+      "type": "enum",
+      "enum": [
+        "dispense-as-written",
+        "product-selection-permitted"
+      ],
+      "required": true,
+      "description": "Which checkbox is marked on the substitution line: 'dispense-as-written' for 'Dispense as Written', 'product-selection-permitted' for 'Product Selection Permitted'. null if neither is marked or unclear."
+    },
+    {
+      "key": "signature_present",
+      "label": "Prescriber signature",
+      "group": "rx",
+      "type": "boolean",
+      "required": true,
+      "description": "true if the prescriber's signature line has a handwritten signature; false if the line is blank."
+    },
+    {
+      "key": "signature_date",
+      "label": "Date signed",
+      "group": "rx",
+      "type": "date",
+      "required": true,
+      "description": "The date written on the 'Date' line next to the prescriber's signature."
+    },
+    {
+      "key": "prescriber_printed_name",
+      "label": "Print Prescriber's Full Name",
+      "group": "prescriber",
+      "type": "string",
+      "required": true,
+      "description": "The name written after 'Print Prescriber's Full Name' at the bottom of the form."
+    },
+    {
+      "key": "prescriber_npi",
+      "label": "NPI#",
+      "group": "prescriber",
+      "type": "string",
+      "required": true,
+      "description": "The number written after 'NPI#' at the bottom of the form, exactly as written."
+    },
+    {
+      "key": "prescriber_license",
+      "label": "State License #",
+      "group": "prescriber",
+      "type": "string",
+      "required": true,
+      "description": "The value written after 'State License #' at the bottom of the form, exactly as written (may include a state prefix)."
+    },
+    {
+      "key": "supervising_md",
+      "label": "Supervising physician",
+      "group": "prescriber",
+      "type": "string",
+      "required": false,
+      "description": "The name written after 'If NP or PA, under direction of Dr.', or null if blank."
+    },
+    {
+      "key": "return_fax_prepared_by",
+      "label": "Return Fax Prepared by",
+      "group": "prescriber",
+      "type": "string",
+      "required": false,
+      "description": "The name written after 'Return Fax Prepared by (Full Name)' at the bottom."
+    },
+    {
+      "key": "return_fax_date",
+      "label": "Return Fax date",
+      "group": "prescriber",
+      "type": "date",
+      "required": false,
+      "description": "The date written after 'Date' on the Return Fax Prepared by line."
+    },
+    {
+      "key": "prescriber_header_name",
+      "label": "Header - Prescriber",
+      "group": "prescriber_header",
+      "type": "string",
+      "required": true,
+      "description": "The name on the 'Prescriber:' line in the top header block of the form."
+    },
+    {
+      "key": "prescriber_header_address",
+      "label": "Header - Address",
+      "group": "prescriber_header",
+      "type": "string",
+      "required": true,
+      "description": "The address on the 'Address:' line in the top header block (street, city, state, ZIP)."
+    },
+    {
+      "key": "prescriber_header_phone",
+      "label": "Header - Phone",
+      "group": "prescriber_header",
+      "type": "string",
+      "required": true,
+      "description": "The number on the 'Phone:' line in the top header block."
+    },
+    {
+      "key": "prescriber_header_fax",
+      "label": "Header - Fax",
+      "group": "prescriber_header",
+      "type": "string",
+      "required": true,
+      "description": "The number on the 'Fax:' line in the top header block."
+    },
+    {
+      "key": "member_number",
+      "label": "Member #",
+      "group": "footer",
+      "type": "string",
+      "required": true,
+      "description": "The value after 'Member #' in the footer barcode line."
+    },
+    {
+      "key": "case_item_number",
+      "label": "Case Item #",
+      "group": "footer",
+      "type": "string",
+      "required": true,
+      "description": "The value after 'Case Item #' in the footer barcode line."
+    },
+    {
+      "key": "rx_number",
+      "label": "Rx #",
+      "group": "footer",
+      "type": "string",
+      "required": false,
+      "description": "The value after 'Rx #' in the footer barcode line; null if blank."
+    }
+  ],
+  "derived": [
+    {
+      "key": "patient_address_street",
+      "label": "Active Address - street",
+      "derived_from": "patient_address",
+      "type": "string",
+      "description": "Street number/name parsed in code from patient_address (text before the city, ending at the street suffix such as ST/RD/AVE)."
+    },
+    {
+      "key": "patient_address_city",
+      "label": "Active Address - city",
+      "derived_from": "patient_address",
+      "type": "string",
+      "description": "City parsed in code from patient_address (text between the street suffix and the state)."
+    },
+    {
+      "key": "patient_address_state",
+      "label": "Active Address - state",
+      "derived_from": "patient_address",
+      "type": "string",
+      "description": "Two-letter state parsed in code from patient_address."
+    },
+    {
+      "key": "patient_address_zip",
+      "label": "Active Address - ZIP",
+      "derived_from": "patient_address",
+      "type": "string",
+      "description": "ZIP (with optional +4) parsed in code from patient_address."
+    },
+    {
+      "key": "drug_strength",
+      "label": "Strength",
+      "derived_from": "drug",
+      "type": "string",
+      "description": "Strength token parsed in code from the drug line (e.g. '40 MG'); not requested from the model."
+    }
+  ]
+}

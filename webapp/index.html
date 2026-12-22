@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xiaomi-OCR-0 · fax field extraction POC</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#151a21; --line:#252c36; --ink:#e6e8eb; --mute:#8b939f;
+    --accent:#4f8cff; --ok:#2ecc71; --warn:#e8b13a; --bad:#e05555;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1320px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:19px;margin:0 0 2px;font-weight:620;letter-spacing:-.01em}
+  .sub{color:var(--mute);font-size:13px;margin:0 0 22px}
+  .grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
+  @media(max-width:1000px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:14px}
+  details.panel>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;
+                        align-items:center;gap:8px;user-select:none}
+  details.panel>summary::-webkit-details-marker{display:none}
+  details.panel>summary::after{content:"▾";font-size:10px;color:var(--mute);transition:transform .15s}
+  details.panel[open]>summary::after{transform:rotate(180deg)}
+  details.panel[open]>summary{margin-bottom:12px}
+  details.panel>summary h2{margin:0}
+  .panel h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);
+            margin:0 0 10px;font-weight:600}
+  #drop{border:1.5px dashed var(--line);border-radius:9px;padding:22px;text-align:center;
+        color:var(--mute);cursor:pointer;transition:.15s}
+  #drop:hover,#drop.hot{border-color:var(--accent);color:var(--ink)}
+  #preview{width:100%;border-radius:7px;display:none;margin-top:10px}
+  button{width:100%;margin-top:14px;padding:10px;border-radius:8px;border:0;cursor:pointer;
+         background:var(--accent);color:#fff;font-weight:600;font-size:13.5px}
+  button:disabled{opacity:.45;cursor:default}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+  th{text-align:left;color:var(--mute);font-weight:600;font-size:10.5px;letter-spacing:.06em;
+     text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:6px 8px;border-bottom:1px solid rgba(37,44,54,.55);font-family:ui-monospace,monospace}
+  .yes{color:var(--ok)} .no{color:var(--mute)}
+  pre{background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:10px;
+      font-size:11px;overflow:auto;max-height:200px;color:#b9c2cf;margin:6px 0 0}
+  .muted{color:var(--mute)} .mono{font-family:ui-monospace,monospace}
+  .badge{font:700 11px/1 ui-monospace,monospace;letter-spacing:.08em;padding:6px 9px;border-radius:6px;
+         text-transform:uppercase;white-space:nowrap}
+  .badge.callback{background:rgba(224,85,85,.14);color:var(--bad);border:1px solid rgba(224,85,85,.35)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fax field extraction — Xiaomi-OCR-0 (0.8B VLM, llama.cpp)</h1>
+  <p class="sub">Drop a form image. The page is sent <b>unmasked</b> to the local llama-server;
+     35 fields from <span class="mono">spec/extract-fields.json</span> are requested in six small
+     groups. Confidence = geometric mean token probability (for ranking review, not a gate).</p>
+
+  <div class="grid">
+    <details class="panel" open>
+      <summary><h2>1 · Input</h2></summary>
+      <div id="drop">Drop a form image here, or click to choose</div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <canvas id="preview"></canvas>
+      <button id="run" disabled>Extract fields with Xiaomi-OCR-0</button>
+      <p class="muted" style="font-size:11px;margin:10px 0 0">
+        Image is downscaled to 1600 px on the long edge before it is sent.</p>
+    </details>
+
+    <details class="panel" open>
+      <summary><h2>2 · Extracted fields</h2></summary>
+      <div id="vlmout">
+        <p class="muted" style="font-size:12.5px;margin:0">No run yet.</p>
+      </div>
+    </details>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let dataURL = null;
+
+$('drop').onclick = () => $('file').click();
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('hot'); };
+$('drop').ondragleave = () => $('drop').classList.remove('hot');
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('hot');
+                          if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); };
+$('file').onchange = e => { if (e.target.files[0]) load(e.target.files[0]); };
+
+function load(f){
+  const r = new FileReader();
+  r.onload = ev => { dataURL = ev.target.result; draw(); $('run').disabled = false; };
+  r.readAsDataURL(f);
+}
+
+function draw(){
+  const img = new Image();
+  img.onload = () => {
+    const c = $('preview'), maxW = 312;
+    const s = Math.min(1, maxW / img.width);
+    c.width = img.width * s; c.height = img.height * s;
+    c.style.display = 'block';
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  };
+  img.src = dataURL;
+}
+
+$('run').onclick = async () => {
+  $('run').disabled = true; $('run').textContent = 'Running…';
+  try {
+    const res = await fetch('/api/vlm', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ image_b64: dataURL, mode: 'split', confidence: true })
+    });
+    const j = await res.json();
+    if (j.error) throw new Error(j.error);
+    renderVlm(j);
+  } catch (e) {
+    $('vlmout').innerHTML = `<p class="badge callback">ERROR</p><pre>${esc(e.message)}</pre>`;
+  } finally {
+    $('run').disabled = false; $('run').textContent = 'Extract fields with Xiaomi-OCR-0';
+  }
+};
+
+function renderVlm(j){
+  const fs = j.fields || [];
+  const got = fs.filter(f => f.state === 'read').length;
+  const rows = fs.map(f => `<tr>
+      <td>${esc(f.key)}</td>
+      <td style="font-family:inherit">${f.value == null ? '—' : esc(String(f.value))}</td>
+      <td>${f.confidence == null ? '—' : Number(f.confidence).toFixed(2)}</td>
+      <td class="${f.state === 'read' ? 'yes' : 'no'}">${esc(f.state)}</td>
+      <td style="font-family:inherit;color:var(--mute)">${esc(f.group || '')}</td></tr>`).join('');
+  const passes = (j.pass_timings || []).map(p =>
+    `${esc(p.group)}: ${p.wall_seconds}s`).join(' · ');
+  $('vlmout').innerHTML = `
+    <p class="muted" style="font-size:11.5px;margin:0 0 10px">
+      mode <b class="mono">${esc(j.mode)}</b> · <b class="mono">${got}/${fs.length}</b> fields read ·
+      total <b class="mono">${esc(j.total_seconds)}s</b> (${passes})${j.confidence_method ? '<br><span style="font-size:11px">confidence = ' + esc(j.confidence_method) + '</span>' : ''}</p>
+    <table><thead><tr><th>key</th><th>value</th><th>conf</th><th>state</th><th>group</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+    ${(j.warnings && j.warnings.length) ? `<pre>${esc(j.warnings.join('\n'))}</pre>` : ''}`;
+}
+</script>
+</body>
+</html>

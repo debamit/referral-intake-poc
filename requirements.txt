@@ -1,0 +1,4 @@
+# Xiaomi-OCR-0 VLM field extraction POC — Python dependencies.
+# The model itself is served by llama-server (llama.cpp), a separate process —
+# see README for the GitHub Release download.
+pillow>=10
